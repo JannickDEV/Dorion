@@ -275,6 +275,21 @@ fn main() {
       command_line_args.push(("remote-debugging-port".into(), Some(port)));
     }
 
+    // unused Chromium features
+    command_line_args.push(("disable-features".into(), Some("Autofill,SidePanel,Collaboration,WebBluetooth,Geolocation,Translate,Prerender,Prefetch,Shopping,MediaSession,PrivacySandbox".into())));
+    command_line_args.push(("renderer-process-limit".into(), Some("1".into())));
+
+    // semicolon-separated extra Chromium switches, "name" or "name=value"
+    if let Ok(extra) = std::env::var("DORION_EXTRA_CEF_ARGS") {
+      for arg in extra.split(';').filter(|a| !a.is_empty()) {
+        let (name, value) = arg.split_once('=').unwrap_or((arg, ""));
+        command_line_args.push((
+          name.to_string(),
+          (!value.is_empty()).then_some(value.to_string()),
+        ));
+      }
+    }
+
     // CEF locks its root cache folder (SingletonLock), so every running instance needs its own
     // root. The default profile keeps the shared root; other profiles use their own data folder
     // (already under that root) as the root, so they can run next to it and keep their logins.
@@ -556,13 +571,12 @@ fn main() {
             let path = url.path();
             log!("Deep link event: {path}");
 
-            if let Some(win) = handle.get_webview_window("main") {
-              let full_url = get_client_url();
-              let url = Url::parse(format!("{full_url}{path}").as_str());
-
-              if let Ok(url) = url {
-                win.navigate(url).unwrap_or_default();
-              }
+            // Only the path is taken from the link
+            if let Some(win) = handle.get_webview_window("main")
+              && let Ok(mut url) = Url::parse(&get_client_url())
+            {
+              url.set_path(path);
+              win.navigate(url).unwrap_or_default();
             }
           }
         }

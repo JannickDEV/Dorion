@@ -1,16 +1,14 @@
 use std::path::PathBuf;
 
 use crate::{
-  config::{Config, get_config},
+  config::Config,
   log,
-  util::paths::profiles_dir,
+  util::paths::{is_plain_name, profiles_dir},
 };
 
-/// The profile this process is running with: `--profile` takes precedence over the config.
-pub fn current_profile() -> String {
-  crate::args::get_profile()
-    .unwrap_or_else(|| get_config().profile.unwrap_or("default".to_string()))
-}
+/// The profile this process is running with: `--profile` takes precedence over the config, and
+/// names that aren't a plain folder name fall back to "default" (see `util::paths`).
+pub use crate::util::paths::current_profile;
 
 /// On macOS, WKWebView ignores `data_directory`, so without this every profile shares one
 /// login. Non-default profiles get their own data store (macOS 14+), with an ID derived from
@@ -83,9 +81,7 @@ pub fn get_profile_list() -> Vec<String> {
 #[tauri::command]
 pub fn get_current_profile_folder() -> PathBuf {
   let profiles_folder = profiles_dir();
-  let current_profile = get_config().profile.unwrap_or("default".to_string());
-
-  let profile_folder = profiles_folder.join(current_profile);
+  let profile_folder = profiles_folder.join(current_profile());
 
   // If it doesn't exist, just use the default path
   if !profile_folder.exists() {
@@ -97,6 +93,11 @@ pub fn get_current_profile_folder() -> PathBuf {
 
 #[tauri::command]
 pub fn create_profile(name: String) {
+  if !is_plain_name(&name) {
+    log!("Invalid profile name: {}", name);
+    return;
+  }
+
   let profiles_folder = profiles_dir();
 
   let new_profile_folder = profiles_folder.join(name);
@@ -110,7 +111,7 @@ pub fn create_profile(name: String) {
 
 #[tauri::command]
 pub fn delete_profile(name: String) {
-  if name == "default" {
+  if name.eq_ignore_ascii_case("default") || !is_plain_name(&name) {
     return;
   }
 

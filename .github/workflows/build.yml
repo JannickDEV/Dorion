@@ -7,7 +7,10 @@ on:
       # Any workflow change: the fork's release job can only tag the commit at the tip of main
       # when workflow files changed since (see fork-release.yml)
       - '.github/workflows/**'
+      - '.github/actions/**'
+      - '.cargo/**'
       - 'package.json'
+      - 'scripts/**'
       - 'src-tauri/**/*'
       - 'src/**/*'
       - 'updater/**/*'
@@ -15,8 +18,11 @@ on:
       - main
   pull_request:
     paths:
+      - '.github/actions/**'
       - '.github/workflows/build.yml'
+      - '.cargo/**'
       - 'package.json'
+      - 'scripts/**'
       - 'src-tauri/**/*'
       - 'src/**/*'
       - 'updater/**/*'

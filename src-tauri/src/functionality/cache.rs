@@ -2,12 +2,12 @@ use crate::config::get_config;
 
 #[cfg(target_os = "windows")]
 pub fn clear_cache() {
-  use crate::util::paths::profiles_dir;
+  use crate::util::paths::{current_profile, profiles_dir};
   use std::fs;
 
   let profiles_dir = profiles_dir();
   // Respect --profile so a second instance clears its own cache, not the default profile's
-  let profile = crate::profiles::current_profile();
+  let profile = current_profile();
 
   // Paths from profiles will be webdata/EBWebView/Default/[Cache|Code Cache]
   let main_cache = profiles_dir

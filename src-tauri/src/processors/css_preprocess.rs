@@ -5,6 +5,8 @@ use crate::log;
 #[cfg(not(target_os = "windows"))]
 use crate::util::http::blocking_client;
 use crate::util::paths::get_theme_dir;
+#[cfg(not(target_os = "windows"))]
+use crate::util::paths::is_plain_name;
 
 #[tauri::command]
 pub async fn clear_css_cache() {
@@ -21,11 +23,24 @@ pub async fn clear_css_cache() {
 }
 
 #[cfg(not(target_os = "windows"))]
+const MAX_IMPORT_DEPTH: u8 = 8;
+
+#[cfg(not(target_os = "windows"))]
 #[tauri::command]
 pub fn localize_imports(
   win: tauri::WebviewWindow<crate::Runtime>,
   css: String,
   name: String,
+) -> String {
+  localize_imports_with_depth(win, css, name, 0)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn localize_imports_with_depth(
+  win: tauri::WebviewWindow<crate::Runtime>,
+  css: String,
+  name: String,
+  depth: u8,
 ) -> String {
   use tauri::Emitter;
 
@@ -38,7 +53,7 @@ pub fn localize_imports(
   let mut tasks = Vec::new();
 
   // If we need to cache CSS, first check and use cache if it exists
-  if get_config().cache_css.unwrap_or(true) {
+  if get_config().cache_css.unwrap_or(true) && is_plain_name(&name) {
     let cache_path = get_theme_dir().join("cache");
 
     let cache_file = cache_path.join(format!("{name}_cache.css"));
@@ -58,6 +73,7 @@ pub fn localize_imports(
     let url = groups.get(1).unwrap().as_str().replace(['\'', '\"'], "");
 
     if url.is_empty() {
+      new_css = new_css.replace(&full_import, "");
       continue;
     }
 
@@ -135,8 +151,12 @@ pub fn localize_imports(
 
   // If any of this css still contains imports, we need to re-process it
   if reg.is_match(new_css.as_str()) {
-    log!("Re-processing CSS imports...");
-    new_css = localize_imports(win.clone(), new_css, name.clone());
+    if depth < MAX_IMPORT_DEPTH {
+      log!("Re-processing CSS imports...");
+      new_css = localize_imports_with_depth(win.clone(), new_css, name.clone(), depth + 1);
+    } else {
+      log!("Too many nested CSS imports, skipping the rest");
+    }
   }
 
   win
@@ -150,7 +170,7 @@ pub fn localize_imports(
   new_css = localize_images(win.clone(), new_css);
 
   // If we need to cache css, do that
-  if get_config().cache_css.unwrap_or(true) {
+  if get_config().cache_css.unwrap_or(true) && is_plain_name(&name) {
     let cache_path = get_theme_dir().join("cache");
 
     // Ensure cache path exists
