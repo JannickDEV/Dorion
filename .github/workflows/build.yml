@@ -167,7 +167,8 @@ jobs:
         with:
           target: ${{ matrix.target }}
 
-      - run: pnpm install
+      # JannickDEV fork: don't rely on the build cache surviving eviction
+      - run: pnpm install && pnpm shupdate && pnpm build:js
 
       - name: Package .deb (x86_64)
         if: matrix.target == 'x86_64-unknown-linux-gnu'
@@ -207,7 +208,8 @@ jobs:
         with:
           target: ${{ matrix.target }}
 
-      - run: pnpm install
+      # JannickDEV fork: don't rely on the build cache surviving eviction
+      - run: pnpm install && pnpm shupdate
 
       - name: Use system CEF in the RPM config
         # json_patch merge deletes keys set to null
